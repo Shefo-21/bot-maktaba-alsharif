@@ -93,7 +93,7 @@ async function sendText(to, body) {
       text: { preview_url: false, body },
     }),
   });
-  if (!res.ok) console.log("send failed:", res.status, await res.text());
+  const data = await res.json().catch(() => ({})); console.log("sendText:", res.status, "to", to, JSON.stringify(data)); if (!res.ok) console.log("send failed:", res.status, JSON.stringify(data));
 }
 
 async function sendButtons(to, body, buttons) {
@@ -115,7 +115,7 @@ async function sendButtons(to, body, buttons) {
       },
     }),
   });
-  if (!res.ok) await sendText(to, body);
+  const data2 = await res.json().catch(() => ({})); console.log("sendButtons:", res.status, "to", to, JSON.stringify(data2)); if (!res.ok) await sendText(to, body);
 }
 
 async function markRead(messageId) {
@@ -263,7 +263,7 @@ module.exports = async (req, res) => {
                 "";
             }
             if (text === "اطلب خدمة") text = "اطلب";
-            await handleMessage(from, text, message.id);
+            console.log("incoming:", from, JSON.stringify(text)); await handleMessage(from, text, message.id);
           }
         }
       }
