@@ -37,6 +37,22 @@ const MAIN_MENU = `أهلاً بيك في ${CONFIG.libraryName} 👋
 • التقديم على وظيفة – اكتب "وظايف"
 • عمل طلب جديد – اكتب "اطلب"
 • العنوان والتواصل – اكتب "العنوان"`;
+// أسماء الخدمات حسب رقمها في قائمة الخدمات (1–7)
+const SERVICE_NAMES = [
+  "خدمات حكومية إلكترونية",
+  "دفع فواتير وشحن وتحويل فلوس",
+  "طباعة وتصوير وكتابة",
+  "خدمات طلاب وتعليم",
+  "كمبيوتر وموبايل",
+  "خدمات للتجار وأصحاب المحلات",
+  "خدمات متنوعة",
+];
+function serviceNumber(text) {
+  const t = (text || "").trim();
+  if (/^[1-7]$/.test(t)) return Number(t);
+  const i = "١٢٣٤٥٦٧".indexOf(t);
+  return i >= 0 ? i + 1 : 0;
+}
 // ---- تخزين حالة المحادثة ----
 const memSessions = new Map();
 async function kvGet(key) {
@@ -178,13 +194,19 @@ async function handleMessage(from, text, messageId) {
     }
     if (session.step === "awaiting_name") {
       session.order.name = msg;
-      session.step = "awaiting_service";
+      const hasService = !!session.order.service;
+      session.step = hasService ? "awaiting_details" : "awaiting_service";
       await saveSession(from, session);
-      await sendText(from, `تمام يا ${msg} 👍\nاكتب الخدمة اللي محتاجها (مثال: طباعة 20 نسخة، تقديم على وظيفة، دفع فاتورة كهربا)`);
+      if (hasService) {
+        await sendText(from, `👍 تمام يا ${msg}، طلبك: ${session.order.service}\nاكتب أي تفاصيل زيادة عن طلبك (أو اكتب "لا يوجد"):`);
+      } else {
+        await sendText(from, `تمام يا ${msg} 👍\nاكتب الخدمة اللي محتاجها (مثال: طباعة 20 نسخة، تقديم على وظيفة، دفع فاتورة كهربا)`);
+      }
       return;
     }
     if (session.step === "awaiting_service") {
-      session.order.service = msg;
+      const picked = serviceNumber(msg);
+      session.order.service = picked ? SERVICE_NAMES[picked - 1] : msg;
       session.step = "awaiting_details";
       await saveSession(from, session);
       await sendText(from, "تمام، اكتب أي تفاصيل زيادة عن طلبك (أو اكتب \"لا يوجد\"):");
@@ -212,6 +234,16 @@ async function handleMessage(from, text, messageId) {
       }
       return;
     }
+  }
+  // اختيار خدمة برقمها (1–7) من قائمة الخدمات — يبدأ الطلب بالخدمة المختارة
+  const pickedService = serviceNumber(msg);
+  if (pickedService) {
+    const chosen = SERVICE_NAMES[pickedService - 1];
+    session.step = "awaiting_name";
+    session.order = { service: chosen };
+    await saveSession(from, session);
+    await sendText(from, `👍 تمام، اخترت: ${chosen}\nاكتب اسمك الكامل عشان نبدأ طلبك.`);
+    return;
   }
   if (contains(lower, "اطلب", "عايز", "أريد", "طلب جديد", "اعمل طلب")) {
     session.step = "awaiting_name";
